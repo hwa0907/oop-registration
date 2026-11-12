@@ -61,8 +61,8 @@
 src/registration
 ├── domain
 │   ├── Identifiable.java     # ID를 가진 도메인 객체 규약
-│   ├── course/               # 과목, 이수 구분, 교양 영역
-│   └── student/              # 학생, 학과
+│   ├── course/               # Course(추상) ← 전공필수·전공선택·교양, Waitlistable, EnrollmentContext
+│   └── student/              # Student(추상) ← 일반·성적우수·학사경고, Department
 └── exception                 # 업무 예외
 ```
 
