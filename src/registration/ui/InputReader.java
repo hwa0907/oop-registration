@@ -15,9 +15,13 @@ public class InputReader {
         this.scanner = Objects.requireNonNull(scanner);
     }
 
-    /** 한 줄을 읽어 앞뒤 공백을 지운다. */
+    /** 한 줄을 읽어 앞뒤 공백을 지운다. 입력이 끝났으면 EndOfInputException 을 던진다. */
     public String readLine(String prompt) {
         System.out.print(prompt);
+        if (!scanner.hasNextLine()) {
+            System.out.println();
+            throw new EndOfInputException();
+        }
         return scanner.nextLine().trim();
     }
 
