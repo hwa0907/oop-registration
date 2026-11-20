@@ -19,6 +19,7 @@ public abstract class Student implements Identifiable {
     private final Department department;
     private final int year;
     private final Set<String> completedCourseCodes;
+    private final Cart cart = new Cart();
 
     protected Student(String id, String name, Department department, int year, Collection<String> completedCourseCodes) {
         if (year < 1 || year > 4) {
@@ -60,6 +61,11 @@ public abstract class Student implements Identifiable {
 
     public int getYear() {
         return year;
+    }
+
+    /** 이 학생의 장바구니. 학생이 생길 때 같이 생기고, 담기·빼기는 Cart 의 메소드로만 한다. */
+    public Cart getCart() {
+        return cart;
     }
 
     @Override
