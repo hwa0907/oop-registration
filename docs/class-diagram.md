@@ -1,12 +1,12 @@
 # 클래스 다이어그램
 
-> 11주차 산출물: 전체 **설계안**입니다. 구현하면서 바뀌면 이 문서도 함께 고칩니다.
+> 11주차에 설계안으로 작성하고, 13주차에 **실제 코드에 맞춰 갱신**했습니다.
 >
 > | 상태 | 패키지·클래스 | 담당 |
 > |---|---|---|
-> | ✅ 구현 (11주차) | `domain.course`(Course, 전필·전선·교양, Waitlistable, EnrollmentContext), `domain.student`(Student, 학적 3종), `exception` | 윤경화 |
-> | ⬜ 예정 (11주차) | `repository`(Repository\<T\>), `ui`(MenuAction, ConsoleApp) | 이윤채 |
-> | ⬜ 예정 (12~13주차) | `service`, `domain.enrollment`, `Cart`, `graduation`, 메뉴 6종 | 이윤채 / 윤경화 |
+> | ✅ 구현 | `domain.course`(Course, 전필·전선·교양, Waitlistable, EnrollmentContext), `domain.student`(Student, 학적 3종, Cart), `graduation`(Requirement 3종, GraduationAudit), `config`(SampleData), `exception` | 윤경화 |
+> | ✅ 구현 | `repository`(Repository\<T\>, InMemoryRepository), `ui`(MenuAction, ConsoleApp, InputReader, ConsoleView), `service`(EnrollmentService), `domain.enrollment`(Enrollment) | 이윤채 |
+> | ⬜ 예정 (13주차) | 장바구니 일괄 신청·졸업요건 연결(서비스), 과목 조회, 메뉴 6종(`LoginMenu` 등) | 이윤채 |
 >
 > GitHub나 IntelliJ의 Markdown 미리보기에서 그림으로 보입니다.
 
@@ -32,28 +32,26 @@
 
 ```mermaid
 flowchart TB
-    Main["Main<br/>(진입점)"] --> Config["config<br/>AppConfig: 객체 생성·연결"]
+    Main["Main<br/>(진입점)"] --> Config["config<br/>SampleData: 샘플 과목·학생"]
     Main --> UI
     subgraph UI["ui — 화면"]
-        ConsoleApp --> Menus["menu<br/>MenuAction 구현 6종"]
+        ConsoleApp --> Menus["MenuAction 구현 6종<br/>(13주차 예정)"]
     end
     subgraph SVC["service — 흐름 조율"]
-        CourseService
         EnrollmentService
-        GraduationService
     end
     subgraph DOM["domain — 업무 규칙"]
         Course["course<br/>Course · Waitlistable"]
         Student["student<br/>Student · Cart"]
         Enroll["enrollment<br/>Enrollment"]
     end
-    Grad["graduation<br/>Requirement"]
+    Grad["graduation<br/>Requirement · GraduationAudit"]
     Repo["repository<br/>Repository&lt;T&gt;"]
     Exc["exception<br/>RegistrationException"]
 
     Menus --> SVC
     SVC --> DOM
-    GraduationService --> Grad
+    SVC -.13주차 연결.-> Grad
     SVC --> Repo
     DOM -.던짐.-> Exc
 ```
@@ -193,6 +191,7 @@ classDiagram
         -String id
         -Student student
         -Course course
+        +idOf(String studentId, String courseCode)$ String
     }
 
     Identifiable <|.. Course
@@ -259,17 +258,19 @@ classDiagram
         +isSatisfied() boolean
         +isExpectedToSatisfy() boolean
     }
-    class GraduationService {
+    class GraduationAudit {
         -List~Requirement~ requirements
-        +audit(Student s, List~Course~ current) List~RequirementStatus~
+        +audit(List~Course~ completed, List~Course~ current) List~RequirementStatus~
     }
 
     Requirement <|.. TotalCreditRequirement
     Requirement <|.. CategoryCreditRequirement
     Requirement <|.. GeneralAreaRequirement
-    GraduationService o-- Requirement
-    GraduationService ..> RequirementStatus
+    GraduationAudit o-- Requirement
+    GraduationAudit ..> RequirementStatus
 ```
+
+- 설계안의 `GraduationService`를 **`GraduationAudit`(graduation 패키지)**으로 바꿨습니다. 과목 코드 → `Course` 변환처럼 저장소가 필요한 일은 서비스가 맡고, `GraduationAudit`은 **계산만** 합니다(단일 책임). 서비스에서 `audit(이수 과목, 이번 학기 신청 과목)`을 호출합니다.
 
 ---
 
@@ -288,34 +289,24 @@ classDiagram
     class InMemoryRepository~T~ {
         -Map~String,T~ store
     }
-    class CourseService {
-        +getAllCourses() List~Course~
-        +findByCategory(CourseCategory c) List~Course~
-        +search(String keyword) List~Course~
-        +getCourse(String code) Course
-    }
     class EnrollmentService {
+        -Repository~Course~ courseRepository
+        -Repository~Enrollment~ enrollmentRepository
         +enroll(Student s, String code) Enrollment
         +joinWaitlist(Student s, String code) int
         +cancel(Student s, String code) String
-        +addToCart(Student s, String code) void
-        +enrollCart(Student s) List~EnrollmentResult~
         +getEnrolledCourses(Student s) List~Course~
         +getWaitlistedCourses(Student s) List~Course~
     }
-    class EnrollmentResult {
-        <<record>>
-        String courseCode
-        boolean success
-        String message
-    }
 
     Repository <|.. InMemoryRepository
-    CourseService --> Repository
     EnrollmentService --> Repository
-    EnrollmentService ..> EnrollmentResult
     EnrollmentService ..> Course : validateEnrollment / enroll
+    EnrollmentService ..> Enrollment
 ```
+
+- `InMemoryRepository.delete()`는 없는 ID면 `NotFoundException`, `findAll()`은 수정 불가 목록을 돌려줍니다.
+- 13주차 예정: 장바구니 일괄 신청(`Cart`를 돌며 `enroll()`), 졸업요건 조회(`GraduationAudit` 호출), 과목 조회·검색
 
 ---
 
@@ -330,22 +321,30 @@ classDiagram
         +execute() void
     }
     class ConsoleApp {
+        -InputReader input
+        -ConsoleView view
         -MenuAction login
         -List~MenuAction~ menus
+        +addMenu(MenuAction menu) void
         +run() void
+        -runSafely(MenuAction menu) boolean
     }
-    MenuAction <|.. LoginMenu
-    MenuAction <|.. CourseSearchMenu
-    MenuAction <|.. EnrollMenu
-    MenuAction <|.. CartMenu
-    MenuAction <|.. MyCoursesMenu
-    MenuAction <|.. GraduationMenu
+    class InputReader {
+        +readLine(String prompt) String
+        +readInt(String prompt, int min, int max) int
+    }
+    class ConsoleView {
+        +printTitle(String title) void
+        +printMenu(List~MenuAction~ menus) void
+        +printList(List items) void
+        +printError(String message) void
+    }
     ConsoleApp o-- MenuAction
     ConsoleApp --> ConsoleView
     ConsoleApp --> InputReader
-    EnrollMenu --> StudentSession
-    EnrollMenu --> EnrollmentService
 ```
+
+- 13주차 예정: `MenuAction` 구현 6종(로그인, 과목 조회, 수강신청, 장바구니, 신청 내역·취소, 졸업요건)을 만들어 `addMenu()`로 등록
 
 ---
 
