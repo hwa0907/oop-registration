@@ -72,6 +72,11 @@ public class EnrollmentServiceTest {
         check("신청 과목 목록에 들어간다", service.getEnrolledCourses(s).size() == 1);
         check("없는 과목 코드는 NotFoundException",
                 throwsException(() -> service.enroll(s, "XX999"), NotFoundException.class));
+
+        Student lower = student("20260007", 3);
+        service.enroll(lower, " ge201 ");
+        check("소문자·앞뒤 공백 코드로도 신청", service.getEnrolledCourses(lower).size() == 1);
+        check("소문자 코드로도 취소", service.cancel(lower, "ge201").contains("수강 신청을 취소"));
     }
 
     private static void eligibilityRules() {

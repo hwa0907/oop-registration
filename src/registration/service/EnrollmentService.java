@@ -99,8 +99,10 @@ public class EnrollmentService {
         return result;
     }
 
+    /** 과목 코드로 과목을 찾는다. " cs201 "처럼 소문자나 앞뒤 공백이 섞여 있어도 찾는다. */
     private Course findCourse(String courseCode) {
-        return courseRepository.findById(courseCode)
-                .orElseThrow(() -> new NotFoundException("과목 코드 " + courseCode + "을(를) 찾을 수 없습니다."));
+        String code = courseCode.trim().toUpperCase();
+        return courseRepository.findById(code)
+                .orElseThrow(() -> new NotFoundException("과목 코드 " + code + "을(를) 찾을 수 없습니다."));
     }
 }

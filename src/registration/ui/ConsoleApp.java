@@ -27,11 +27,20 @@ public class ConsoleApp {
     }
 
     public void run() {
-        view.printTitle("대학교 수강신청 시스템");
-        while (!runSafely(login)) {
-            // 로그인에 성공할 때까지 다시 시도한다.
+        try {
+            view.printTitle("대학교 수강신청 시스템");
+            while (!runSafely(login)) {
+                // 로그인에 성공할 때까지 다시 시도한다.
+            }
+            runMainMenu();
+            view.printMessage("프로그램을 종료합니다.");
+        } catch (EndOfInputException e) {
+            // 어느 화면에서든 입력이 끝나면(Ctrl+D) 여기로 와서 정상 종료한다.
+            view.printMessage("입력이 끝나 프로그램을 종료합니다.");
         }
+    }
 
+    private void runMainMenu() {
         int choice;
         do {
             view.printTitle("메인 메뉴");
@@ -41,8 +50,6 @@ public class ConsoleApp {
                 runSafely(menus.get(choice - 1));
             }
         } while (choice != 0);
-
-        view.printMessage("프로그램을 종료합니다.");
     }
 
     /** 메뉴를 실행한다. 오류가 나도 프로그램이 멈추지 않게 메시지만 보여 주고 false 를 돌려준다. */
@@ -53,6 +60,8 @@ public class ConsoleApp {
             return true;
         } catch (RegistrationException e) {
             view.printError(e.getMessage());
+        } catch (EndOfInputException e) {
+            throw e;   // 입력 끝은 오류가 아니라 종료 신호라서 run()까지 그대로 넘긴다.
         } catch (RuntimeException e) {
             view.printError("예상하지 못한 오류가 발생했습니다: " + e.getMessage());
         }
