@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 수강신청·대기 신청·취소의 흐름을 맡는다: 과목 찾기 → 검사 → 등록 → 저장.
+ * 수강신청·대기 신청·취소·장바구니 일괄 신청의 흐름을 맡는다: 과목 찾기 → 검사 → 등록 → 저장.
  * - 신청 자격 판단은 Course 에 맡기고, 서비스는 순서만 조율한다. (단일 책임 원칙)
  * - 저장소는 Repository 인터페이스로만 받는다. 메모리 저장소를 다른 것으로 바꿔도 이 클래스는 그대로다. (의존성 역전 원칙)
  */
@@ -75,6 +75,57 @@ public class EnrollmentService {
         }
 
         throw new NotFoundException(course.getName() + "은(는) 신청하거나 대기 중인 과목이 아닙니다.");
+    }
+
+    /** 장바구니에 담는다. 신청 자격은 담을 때가 아니라 일괄 신청할 때 검사한다. */
+    public void addToCart(Student student, String courseCode) {
+        Course course = findCourse(courseCode);
+        student.getCart().add(course.getId());
+    }
+
+    public void removeFromCart(Student student, String courseCode) {
+        student.getCart().remove(courseCode.trim().toUpperCase());
+    }
+
+    /** 장바구니에 담긴 과목 목록 (담은 순서) */
+    public List<Course> getCartCourses(Student student) {
+        List<Course> result = new ArrayList<>();
+        for (String code : student.getCart().getCourseCodes()) {
+            result.add(findCourse(code));
+        }
+        return result;
+    }
+
+    /**
+     * 장바구니를 담은 순서대로 신청한다. 한 과목이 실패해도 나머지는 계속 신청하고,
+     * 성공한 과목만 장바구니에서 뺀다. 실패한 과목은 이유와 함께 장바구니에 남는다.
+     */
+    public List<EnrollmentResult> enrollCart(Student student) {
+        List<String> codes = student.getCart().getCourseCodes();   // 복사본이라 반복 중에 장바구니를 바꿔도 안전하다.
+        if (codes.isEmpty()) {
+            throw new RegistrationException("장바구니가 비어 있습니다.");
+        }
+
+        List<EnrollmentResult> results = new ArrayList<>();
+        for (String code : codes) {
+            try {
+                enroll(student, code);
+                student.getCart().remove(code);
+                results.add(new EnrollmentResult(code, true, "신청 완료"));
+            } catch (RegistrationException e) {
+                results.add(new EnrollmentResult(code, false, e.getMessage()));
+            }
+        }
+        return results;
+    }
+
+    /** 이번 학기 신청 학점 합계 */
+    public int getEnrolledCredits(Student student) {
+        int sum = 0;
+        for (Course course : getEnrolledCourses(student)) {
+            sum += course.getCredits();
+        }
+        return sum;
     }
 
     /** 이번 학기에 신청한 과목 목록 (신청한 순서) */
