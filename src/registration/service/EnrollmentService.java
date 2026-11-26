@@ -84,7 +84,7 @@ public class EnrollmentService {
     }
 
     public void removeFromCart(Student student, String courseCode) {
-        student.getCart().remove(courseCode.trim().toUpperCase());
+        student.getCart().remove(normalizeCode(courseCode));
     }
 
     /** 장바구니에 담긴 과목 목록 (담은 순서) */
@@ -152,8 +152,17 @@ public class EnrollmentService {
 
     /** 과목 코드로 과목을 찾는다. " cs201 "처럼 소문자나 앞뒤 공백이 섞여 있어도 찾는다. */
     private Course findCourse(String courseCode) {
-        String code = courseCode.trim().toUpperCase();
+        String code = normalizeCode(courseCode);
         return courseRepository.findById(code)
                 .orElseThrow(() -> new NotFoundException("과목 코드 " + code + "을(를) 찾을 수 없습니다."));
+    }
+
+    /** 과목 코드의 앞뒤 공백을 지우고 대문자로 바꾼다. 아무것도 입력하지 않았으면 입력 안내를 담은 예외를 던진다. */
+    private String normalizeCode(String courseCode) {
+        String code = courseCode.trim().toUpperCase();
+        if (code.isEmpty()) {
+            throw new RegistrationException("과목 코드를 입력하세요.");
+        }
+        return code;
     }
 }
