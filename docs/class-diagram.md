@@ -1,12 +1,11 @@
 # 클래스 다이어그램
 
-> 11주차에 설계안으로 작성하고, 13주차에 **실제 코드에 맞춰 갱신**했습니다.
+> 11주차에 설계안으로 작성하고, 13주차 기능 구현 완료 후 **실제 코드에 맞춰 갱신**했습니다.
 >
 > | 상태 | 패키지·클래스 | 담당 |
 > |---|---|---|
 > | ✅ 구현 | `domain.course`(Course, 전필·전선·교양, Waitlistable, EnrollmentContext), `domain.student`(Student, 학적 3종, Cart), `graduation`(Requirement 3종, GraduationAudit), `config`(SampleData), `exception` | 윤경화 |
-> | ✅ 구현 | `repository`(Repository\<T\>, InMemoryRepository), `ui`(MenuAction, ConsoleApp, InputReader, ConsoleView), `service`(EnrollmentService), `domain.enrollment`(Enrollment) | 이윤채 |
-> | ⬜ 예정 (13주차) | 장바구니 일괄 신청·졸업요건 연결(서비스), 과목 조회, 메뉴 6종(`LoginMenu` 등) | 이윤채 |
+> | ✅ 구현 | `repository`(Repository\<T\>, InMemoryRepository), `service`(Course·Student·Enrollment·GraduationService), `domain.enrollment`(Enrollment), `ui`(MenuAction, ConsoleApp, InputReader, ConsoleView, StudentSession, 메뉴 6종) | 이윤채 |
 >
 > GitHub나 IntelliJ의 Markdown 미리보기에서 그림으로 보입니다.
 
@@ -35,10 +34,13 @@ flowchart TB
     Main["Main<br/>(진입점)"] --> Config["config<br/>SampleData: 샘플 과목·학생"]
     Main --> UI
     subgraph UI["ui — 화면"]
-        ConsoleApp --> Menus["MenuAction 구현 6종<br/>(13주차 예정)"]
+        ConsoleApp --> Menus["MenuAction 구현 6종<br/>LoginMenu · CourseSearchMenu · EnrollMenu<br/>CartMenu · MyCoursesMenu · GraduationMenu"]
     end
     subgraph SVC["service — 흐름 조율"]
+        CourseService
+        StudentService
         EnrollmentService
+        GraduationService
     end
     subgraph DOM["domain — 업무 규칙"]
         Course["course<br/>Course · Waitlistable"]
@@ -51,7 +53,7 @@ flowchart TB
 
     Menus --> SVC
     SVC --> DOM
-    SVC -.13주차 연결.-> Grad
+    SVC --> Grad
     SVC --> Repo
     DOM -.던짐.-> Exc
 ```
@@ -252,6 +254,7 @@ classDiagram
     class RequirementStatus {
         <<record>>
         String name
+        String unit
         int required
         int earned
         int expected
@@ -289,24 +292,60 @@ classDiagram
     class InMemoryRepository~T~ {
         -Map~String,T~ store
     }
+    class CourseService {
+        -Repository~Course~ courseRepository
+        +getAllCourses() List~Course~
+        +findByCategory(CourseCategory c) List~Course~
+        +search(String keyword) List~Course~
+        +getCourse(String code) Course
+    }
+    class StudentService {
+        -Repository~Student~ studentRepository
+        +getAllStudents() List~Student~
+        +getStudent(String id) Student
+    }
     class EnrollmentService {
         -Repository~Course~ courseRepository
         -Repository~Enrollment~ enrollmentRepository
         +enroll(Student s, String code) Enrollment
         +joinWaitlist(Student s, String code) int
         +cancel(Student s, String code) String
+        +addToCart(Student s, String code) void
+        +removeFromCart(Student s, String code) void
+        +getCartCourses(Student s) List~Course~
+        +enrollCart(Student s) List~EnrollmentResult~
+        +getEnrolledCredits(Student s) int
         +getEnrolledCourses(Student s) List~Course~
         +getWaitlistedCourses(Student s) List~Course~
     }
+    class GraduationService {
+        -Repository~Course~ courseRepository
+        -EnrollmentService enrollmentService
+        -GraduationAudit audit
+        +check(Student s) List~RequirementStatus~
+    }
+    class EnrollmentResult {
+        <<record>>
+        String courseCode
+        boolean success
+        String message
+    }
 
     Repository <|.. InMemoryRepository
+    CourseService --> Repository
+    StudentService --> Repository
     EnrollmentService --> Repository
+    GraduationService --> Repository
+    GraduationService --> EnrollmentService
+    GraduationService --> GraduationAudit
+    EnrollmentService ..> EnrollmentResult
     EnrollmentService ..> Course : validateEnrollment / enroll
     EnrollmentService ..> Enrollment
 ```
 
+- 서비스는 모두 `Repository` **인터페이스**에만 의존합니다. `InMemoryRepository`를 고르는 곳은 `Main` 한 곳뿐입니다(의존성 역전 원칙).
+- `enrollCart()`는 장바구니를 담은 순서대로 `enroll()`하고, 실패한 과목은 이유(`EnrollmentResult`)와 함께 장바구니에 남깁니다.
 - `InMemoryRepository.delete()`는 없는 ID면 `NotFoundException`, `findAll()`은 수정 불가 목록을 돌려줍니다.
-- 13주차 예정: 장바구니 일괄 신청(`Cart`를 돌며 `enroll()`), 졸업요건 조회(`GraduationAudit` 호출), 과목 조회·검색
 
 ---
 
@@ -336,15 +375,44 @@ classDiagram
     class ConsoleView {
         +printTitle(String title) void
         +printMenu(List~MenuAction~ menus) void
-        +printList(List items) void
+        +printCourses(List~Course~ courses) void
         +printError(String message) void
     }
+    class StudentSession {
+        -Student current
+        +login(Student s) void
+        +getStudent() Student
+        +isLoggedIn() boolean
+    }
+    class EndOfInputException
+    class LoginMenu
+    class CourseSearchMenu
+    class EnrollMenu
+    class CartMenu
+    class MyCoursesMenu
+    class GraduationMenu
+
+    MenuAction <|.. LoginMenu
+    MenuAction <|.. CourseSearchMenu
+    MenuAction <|.. EnrollMenu
+    MenuAction <|.. CartMenu
+    MenuAction <|.. MyCoursesMenu
+    MenuAction <|.. GraduationMenu
     ConsoleApp o-- MenuAction
     ConsoleApp --> ConsoleView
     ConsoleApp --> InputReader
+    InputReader ..> EndOfInputException : 입력 끝
+    LoginMenu --> StudentSession
+    EnrollMenu --> StudentSession
+    CartMenu --> StudentSession
+    MyCoursesMenu --> StudentSession
+    GraduationMenu --> StudentSession
 ```
 
-- 13주차 예정: `MenuAction` 구현 6종(로그인, 과목 조회, 수강신청, 장바구니, 신청 내역·취소, 졸업요건)을 만들어 `addMenu()`로 등록
+- `ConsoleApp`은 메뉴를 `MenuAction`으로만 알고 `execute()`를 부릅니다. 메뉴를 추가해도 `ConsoleApp`은 바뀌지 않습니다(다형성, 개방-폐쇄 원칙).
+- 메뉴마다 필요한 서비스만 생성자로 받습니다. 예: `CourseSearchMenu`는 `CourseService`만, `GraduationMenu`는 `GraduationService`만 (그림에서는 생략).
+- `StudentSession`이 지금 로그인한 학생을 기억하고, 메뉴들은 여기서 학생을 꺼내 씁니다.
+- 업무 오류(`RegistrationException`)는 메시지만 보여 주고 계속, 입력 끝(`EndOfInputException`)은 프로그램을 정상 종료합니다.
 
 ---
 
