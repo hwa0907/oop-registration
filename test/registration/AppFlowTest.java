@@ -20,6 +20,7 @@ public class AppFlowTest {
         String script = String.join("\n",
                 "99999999",          // 없는 학번 → 다시 로그인
                 "20231234",          // 김민준
+                "3", "",             // 과목 코드에 엔터만 → 입력 안내
                 "3", "cs201",        // 수강신청 CS201 (정원 2명 중 1)
                 "1", "20230007",     // 학생 바꾸기: 최유나
                 "3", "CS201",        // CS201 신청 → 정원 마감
@@ -31,6 +32,7 @@ public class AppFlowTest {
                 "1", "CS301",        //   담기
                 "3",                 //   일괄 신청
                 "0",                 //   돌아가기
+                "5", "0",            // 신청 내역 확인 후 0으로 돌아가기
                 "5", "CS201",        // 신청 내역에서 CS201 대기 취소
                 "5", "cs301",        // CS301 수강 취소
                 "6",                 // 졸업요건
@@ -40,6 +42,8 @@ public class AppFlowTest {
 
         check("없는 학번이면 다시 로그인", out.contains("학번 99999999인 학생이 없습니다."));
         check("로그인 성공", out.contains("김민준님, 환영합니다."));
+        check("빈 과목 코드 입력 안내", out.contains("[오류] 과목 코드를 입력하세요.") && !out.contains("과목 코드 을(를)"));
+        check("신청 내역에서 0은 돌아가기", !out.contains("과목 코드 0을(를)"));
         check("수강신청 성공", out.contains("객체지향프로그래밍 신청 완료 (3/18학점)"));
         check("정원 2명 마감", out.contains("정원이 마감되었습니다. (2/2명)"));
         check("교수명 검색", out.contains("CS202 자료구조") && out.contains("CS301 알고리즘"));
