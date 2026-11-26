@@ -31,6 +31,7 @@ public class CourseServiceTest {
         check("검색 결과 없음", service.search("없는과목").isEmpty());
         check("과목 코드로 찾기 (소문자·공백)", service.getCourse(" cs101 ").getName().equals("프로그래밍기초"));
         check("없는 과목 코드는 NotFoundException", throwsException(() -> service.getCourse("XX999"), NotFoundException.class));
+        check("빈 과목 코드는 \"과목 코드를 입력하세요.\"", messageOf(() -> service.getCourse("")).equals("과목 코드를 입력하세요."));
 
         System.out.println();
         System.out.println("통과 " + passed + "개 / 실패 " + failed + "개");
@@ -50,6 +51,15 @@ public class CourseServiceTest {
             failed++;
         }
         System.out.println((ok ? "[통과] " : "[실패] ") + name);
+    }
+
+    private static String messageOf(Runnable action) {
+        try {
+            action.run();
+            return "(예외 없음)";
+        } catch (RuntimeException e) {
+            return e.getMessage();
+        }
     }
 
     private static boolean throwsException(Runnable action, Class<? extends Exception> expected) {

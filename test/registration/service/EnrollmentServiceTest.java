@@ -77,6 +77,8 @@ public class EnrollmentServiceTest {
         service.enroll(lower, " ge201 ");
         check("소문자·앞뒤 공백 코드로도 신청", service.getEnrolledCourses(lower).size() == 1);
         check("소문자 코드로도 취소", service.cancel(lower, "ge201").contains("수강 신청을 취소"));
+        check("빈 과목 코드는 \"과목 코드를 입력하세요.\"",
+                messageOf(() -> service.enroll(lower, "   ")).equals("과목 코드를 입력하세요."));
     }
 
     private static void eligibilityRules() {
@@ -167,6 +169,15 @@ public class EnrollmentServiceTest {
             failed++;
         }
         System.out.println((ok ? "[통과] " : "[실패] ") + name);
+    }
+
+    private static String messageOf(Runnable action) {
+        try {
+            action.run();
+            return "(예외 없음)";
+        } catch (RuntimeException e) {
+            return e.getMessage();
+        }
     }
 
     private static boolean throwsException(Runnable action, Class<? extends Exception> expected) {
