@@ -36,6 +36,10 @@ public class CartEnrollmentTest {
         check("없는 과목 담기는 NotFoundException",
                 throwsException(() -> service.addToCart(seoyeon, "XX999"), NotFoundException.class));
         check("장바구니 과목 목록", service.getCartCourses(seoyeon).size() == 3);
+        check("빈 코드 담기는 \"과목 코드를 입력하세요.\"",
+                messageOf(() -> service.addToCart(seoyeon, "")).equals("과목 코드를 입력하세요."));
+        check("빈 코드 빼기도 \"과목 코드를 입력하세요.\"",
+                messageOf(() -> service.removeFromCart(seoyeon, " ")).equals("과목 코드를 입력하세요."));
 
         List<EnrollmentResult> results = service.enrollCart(seoyeon);
         check("일괄 신청 결과 3건", results.size() == 3);
@@ -77,6 +81,15 @@ public class CartEnrollmentTest {
             failed++;
         }
         System.out.println((ok ? "[통과] " : "[실패] ") + name);
+    }
+
+    private static String messageOf(Runnable action) {
+        try {
+            action.run();
+            return "(예외 없음)";
+        } catch (RuntimeException e) {
+            return e.getMessage();
+        }
     }
 
     private static boolean throwsException(Runnable action, Class<? extends Exception> expected) {

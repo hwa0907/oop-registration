@@ -12,7 +12,7 @@ import registration.ui.StudentSession;
 import java.util.List;
 import java.util.Objects;
 
-/** 5. 신청 내역·취소: 신청 과목과 대기 현황을 보여 주고, 과목 코드를 입력하면 수강 또는 대기를 취소한다. */
+/** 5. 신청 내역·취소: 신청 과목과 대기 현황을 보여 주고, 과목 코드를 입력하면 수강 또는 대기를 취소한다. 엔터나 0은 돌아가기. */
 public class MyCoursesMenu implements MenuAction {
     private final InputReader input;
     private final ConsoleView view;
@@ -55,9 +55,10 @@ public class MyCoursesMenu implements MenuAction {
         if (enrolled.isEmpty() && waitlisted.isEmpty()) {
             return;
         }
-        String code = input.readLine("취소할 과목 코드 (엔터: 돌아가기) : ");
-        if (!code.isEmpty()) {
-            view.printMessage(enrollmentService.cancel(student, code));
+        String code = input.readLine("취소할 과목 코드 (엔터 또는 0: 돌아가기) : ");
+        if (code.isEmpty() || code.equals("0")) {
+            return;   // 다른 화면처럼 0으로도 돌아갈 수 있게 한다.
         }
+        view.printMessage(enrollmentService.cancel(student, code));
     }
 }

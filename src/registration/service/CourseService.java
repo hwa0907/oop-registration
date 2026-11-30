@@ -3,6 +3,7 @@ package registration.service;
 import registration.domain.course.Course;
 import registration.domain.course.CourseCategory;
 import registration.exception.NotFoundException;
+import registration.exception.RegistrationException;
 import registration.repository.Repository;
 
 import java.util.ArrayList;
@@ -49,6 +50,9 @@ public class CourseService {
     /** 과목 코드로 찾는다. 소문자나 앞뒤 공백이 섞여 있어도 찾는다. */
     public Course getCourse(String courseCode) {
         String code = courseCode.trim().toUpperCase();
+        if (code.isEmpty()) {
+            throw new RegistrationException("과목 코드를 입력하세요.");
+        }
         return courseRepository.findById(code)
                 .orElseThrow(() -> new NotFoundException("과목 코드 " + code + "을(를) 찾을 수 없습니다."));
     }
