@@ -27,6 +27,8 @@ public class AppFlowTest {
                 "1", "20221111",     // 학생 바꾸기: 이서연
                 "2", "3", "오세훈",    // 과목 조회: 교수명 검색
                 "3", "CS201", "y",   // 정원 마감 → 대기 신청
+                "3", "CS201",        // 대기 중에 다시 신청 → 대기 질문 없이 순번 안내
+                "2", "0",            // 과목 조회에서 0으로 돌아가기
                 "4",                 // 장바구니
                 "1", "GE102",        //   담기 (이미 이수한 과목)
                 "1", "CS301",        //   담기
@@ -48,6 +50,9 @@ public class AppFlowTest {
         check("정원 2명 마감", out.contains("정원이 마감되었습니다. (2/2명)"));
         check("교수명 검색", out.contains("CS202 자료구조") && out.contains("CS301 알고리즘"));
         check("대기 신청", out.contains("객체지향프로그래밍 대기 1번으로 신청했습니다."));
+        check("이미 대기 중이면 다시 묻지 않음",
+                out.contains("이미 객체지향프로그래밍 대기 1번입니다.") && !out.contains("이미 대기 중입니다."));
+        check("과목 조회에서 0은 돌아가기", out.contains("0. 돌아가기") && !out.contains("1~3 사이의 숫자"));
         check("장바구니 일괄 신청: 이미 이수 실패", out.contains("[실패] GE102") && out.contains("이미 이수한 과목"));
         check("장바구니 일괄 신청: 성공", out.contains("[성공] CS301 신청 완료"));
         check("대기 현황 표시", out.contains("CS201 객체지향프로그래밍 | 대기 1번"));
