@@ -5,6 +5,7 @@ import registration.domain.course.EnrollmentContext;
 import registration.domain.course.Waitlistable;
 import registration.domain.enrollment.Enrollment;
 import registration.domain.student.Student;
+import registration.exception.CreditLimitException;
 import registration.exception.NotFoundException;
 import registration.exception.RegistrationException;
 import registration.repository.Repository;
@@ -30,9 +31,8 @@ public class EnrollmentService {
     /** 수강신청. 자격이나 빈자리가 없으면 RegistrationException(하위 예외 포함)을 던진다. */
     public Enrollment enroll(Student student, String courseCode) {
         Course course = findCourse(courseCode);
-        EnrollmentContext context = new EnrollmentContext(student, getEnrolledCourses(student));
-
-        course.validateEnrollment(context);   // 과목 종류마다 다른 규칙으로 검사 (다형성)
+        // 과목 종류마다 다른 규칙으로 검사 (다형성)
+        validate(() -> course.validateEnrollment(contextFor(student, course)), student, course);
         course.enroll(student);               // 신청 인원 +1, 전공필수는 대기 명단에서도 빠진다
 
         return enrollmentRepository.save(new Enrollment(student, course));
@@ -47,7 +47,7 @@ public class EnrollmentService {
         Waitlistable waitlistable = (Waitlistable) course;   // 다운캐스팅
 
         // 대기도 신청 자격(선수과목, 중복, 학점 상한 등)이 있어야 할 수 있다.
-        course.validateEligibility(new EnrollmentContext(student, getEnrolledCourses(student)));
+        validate(() -> course.validateEligibility(contextFor(student, course)), student, course);
         return waitlistable.joinWaitlist(student);
     }
 
@@ -148,6 +148,40 @@ public class EnrollmentService {
             }
         }
         return result;
+    }
+
+    /**
+     * 신청 검사에 쓸 정보: 이미 신청한 과목에 대기 중인 다른 과목까지 더한다.
+     * 대기 과목의 학점을 미리 잡아 두지 않으면, 대기 1순위가 그사이 학점을 다 채워
+     * 자리가 나도 신청하지 못하고, 1순위만 신청할 수 있는 규칙 때문에 빈자리가 계속 막힌다.
+     * 지금 신청하려는 과목 자체는 빼야 "이미 신청한 과목"으로 잘못 걸리지 않는다.
+     */
+    private EnrollmentContext contextFor(Student student, Course target) {
+        List<Course> courses = new ArrayList<>(getEnrolledCourses(student));
+        for (Course waiting : getWaitlistedCourses(student)) {
+            if (waiting != target) {
+                courses.add(waiting);
+            }
+        }
+        return new EnrollmentContext(student, courses);
+    }
+
+    /** 검사를 실행하고, 학점 초과일 때 대기 과목 학점이 포함됐으면 그 사실을 메시지에 덧붙인다. */
+    private void validate(Runnable check, Student student, Course target) {
+        try {
+            check.run();
+        } catch (CreditLimitException e) {
+            int waitingCredits = 0;
+            for (Course waiting : getWaitlistedCourses(student)) {
+                if (waiting != target) {
+                    waitingCredits += waiting.getCredits();
+                }
+            }
+            if (waitingCredits == 0) {
+                throw e;
+            }
+            throw new CreditLimitException(e.getMessage() + " (대기 중인 과목 " + waitingCredits + "학점 포함)");
+        }
     }
 
     /** 과목 코드로 과목을 찾는다. " cs201 "처럼 소문자나 앞뒤 공백이 섞여 있어도 찾는다. */

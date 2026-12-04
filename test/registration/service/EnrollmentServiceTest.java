@@ -36,6 +36,7 @@ public class EnrollmentServiceTest {
         eligibilityRules();
         creditLimit();
         capacityAndWaitlist();
+        waitlistReservesCredits();
         cancel();
 
         System.out.println();
@@ -141,6 +142,32 @@ public class EnrollmentServiceTest {
         service.enroll(b, "CS301");
         check("대기 1순위는 신청 가능", service.getEnrolledCourses(b).size() == 1);
         check("신청하면 대기 목록에서 빠진다", service.getWaitlistedCourses(b).isEmpty());
+    }
+
+    /** 대기 과목 학점을 미리 잡아 둬서, 대기 1순위가 학점 초과로 빈자리를 막는 일이 없어야 한다. */
+    private static void waitlistReservesCredits() {
+        setUp();
+        Student a = student("20260031", 3);
+        Student probation = new ProbationStudent("20260032", "학사경고", Department.COMPUTER, 3, List.of("CS101"));
+        Student c = student("20260033", 3);
+
+        service.enroll(a, "CS301");                 // 정원 1명 마감
+        service.joinWaitlist(probation, "CS301");   // 대기 1번 (3학점을 미리 잡음)
+        service.joinWaitlist(c, "CS301");           // 대기 2번
+        service.enroll(probation, "CS201");         // 신청 3 + 대기 3 = 6
+        service.enroll(probation, "GE201");         // 신청 6 + 대기 3 = 9
+        service.enroll(probation, "CS310");         // 신청 9 + 대기 3 = 12
+        String message = messageOf(() -> service.enroll(probation, "GE101"));   // 12 + 2 > 12
+        check("대기 과목 학점까지 더해 상한을 넘으면 거부", message.contains("신청 가능 학점을 초과"));
+        check("학점 초과 메시지에 대기 과목 학점 포함이 표시된다", message.contains("대기 중인 과목 3학점 포함"));
+        check("신청 내역에는 대기 과목이 들어가지 않는다", service.getEnrolledCourses(probation).size() == 3);
+
+        service.cancel(a, "CS301");                 // 빈자리 1개
+        service.enroll(probation, "CS301");
+        check("자리가 나면 대기 1순위는 학점 초과 없이 신청된다",
+                service.getEnrolledCourses(probation).size() == 4 && service.getEnrolledCredits(probation) == 12);
+        check("1순위가 신청한 뒤 다음 대기자가 1순위가 된다",
+                ((MajorRequired) courses.findById("CS301").orElseThrow()).getWaitlistPosition(c) == 1);
     }
 
     private static void cancel() {

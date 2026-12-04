@@ -29,8 +29,11 @@ public class CourseSearchMenu implements MenuAction {
 
     @Override
     public void execute() {
-        view.printMessage("1. 전체  2. 이수 구분별  3. 검색어");
-        int choice = input.readInt("선택 : ", 1, 3);
+        view.printMessage("1. 전체  2. 이수 구분별  3. 검색어  0. 돌아가기");
+        int choice = input.readInt("선택 : ", 0, 3);
+        if (choice == 0) {
+            return;   // 다른 화면처럼 0으로 돌아갈 수 있게 한다.
+        }
 
         List<Course> courses;
         if (choice == 1) {

@@ -57,6 +57,11 @@ public class EnrollMenu implements MenuAction {
         if (!(course instanceof Waitlistable)) {
             return;
         }
+        int current = ((Waitlistable) course).getWaitlistPosition(student);
+        if (current > 0) {   // 이미 대기 중이면 다시 묻지 않고 순번만 알려 준다.
+            view.printMessage("이미 " + course.getName() + " 대기 " + current + "번입니다.");
+            return;
+        }
         String answer = input.readLine("대기 신청할까요? (y/n) : ");
         if (answer.equalsIgnoreCase("y")) {
             int position = enrollmentService.joinWaitlist(student, code);
